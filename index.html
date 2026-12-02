@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10233f"><link rel="manifest" href="manifest.json"><title>ナンバーズ3分析</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f2f5f9;color:#172337;padding-bottom:85px}
+header{background:#10233f;color:white;padding:20px 18px 16px;position:sticky;top:0;z-index:2}header h1{margin:0;font-size:21px}header small{opacity:.8}
+nav{display:flex;gap:6px;overflow:auto;padding:10px;background:#fff;position:sticky;top:66px;z-index:2}nav button{border:0;border-radius:20px;padding:9px 13px;background:#e8eef6;white-space:nowrap;font-weight:600}nav button.active{background:#10233f;color:#fff}
+main{padding:14px;max-width:800px;margin:auto}.card{background:white;border-radius:16px;padding:16px;margin-bottom:13px;box-shadow:0 2px 10px #14243a0c}.card h2{font-size:17px;margin:0 0 12px}.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#f5f8fb;border-radius:12px;padding:12px}.stat strong{font-size:25px;display:block}.muted{color:#66758a;font-size:12px}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}.bar{height:10px;background:#e9edf2;border-radius:10px;overflow:hidden;flex:1}.bar i{display:block;height:100%;background:#3576c4;border-radius:10px}.digits{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}.digit{background:#f3f6fa;text-align:center;padding:8px 2px;border-radius:9px;font-weight:700}.digit small{display:block;font-weight:400;font-size:11px;color:#65748a}.pred{font-size:24px;letter-spacing:5px;font-weight:800;color:#1763b2}.formrow{display:flex;gap:8px;flex-wrap:wrap}.formrow input{flex:1;min-width:130px;padding:12px;border:1px solid #d2dbe6;border-radius:10px;font-size:16px}.btn{border:0;background:#1763b2;color:white;padding:12px 14px;border-radius:10px;font-weight:700}.btn.secondary{background:#e8eef6;color:#17314f}.btn.danger{background:#fff0f0;color:#b32d2d}.table{width:100%;border-collapse:collapse}.table td,.table th{text-align:left;padding:8px;border-bottom:1px solid #edf1f5;font-size:14px}.table th{color:#66758a}.hidden{display:none}.note{background:#fff8e7;padding:12px;border-radius:10px;font-size:12px;color:#73520b}.footer{font-size:12px;color:#68778b;text-align:center;padding:10px}
+</style></head><body>
+<header><h1>🎯 ナンバーズ3分析</h1><small>記録・統計・予想候補 / 本格版</small></header>
+<nav id="nav"><button data-tab="home" class="active">ホーム</button><button data-tab="stats">数字分析</button><button data-tab="weekday">曜日</button><button data-tab="gap">空白・連続</button><button data-tab="data">データ管理</button></nav>
+<main>
+<section id="home">
+<div class="card"><div class="statgrid"><div class="stat"><span class="muted">登録件数</span><strong id="count">0回</strong></div><div class="stat"><span class="muted">分析対象</span><strong id="period">0回</strong></div></div></div>
+<div class="card"><h2>次回予想候補 5組</h2><div id="predictions"></div><p class="muted">過去の頻度から作る参考候補で、当選を保証するものではありません。</p></div>
+<div class="card"><h2>数字出現ランキング（直近30回）</h2><div id="ranking"></div></div>
+<div class="card"><h2>最新記録</h2><div id="latest"></div></div>
+</section>
+<section id="stats" class="hidden"><div class="card"><h2>数字頻度（直近30回）</h2><div id="allfreq"></div></div><div class="card"><h2>位別頻度</h2><div id="posfreq"></div></div></section>
+<section id="weekday" class="hidden"><div class="card"><h2>曜日別記録・数字頻度</h2><div id="weekdays"></div></div></section>
+<section id="gap" class="hidden"><div class="card"><h2>数字別出現間隔</h2><div id="gaps"></div></div><div class="card"><h2>直近記録</h2><div id="streaks"></div></div></section>
+<section id="data" class="hidden"><div class="card"><h2>当選番号を登録</h2><div class="formrow"><input type="date" id="date"><input id="number" inputmode="numeric" maxlength="3" placeholder="3桁 例: 007"><button class="btn" id="add">登録</button></div><p class="muted">日付が重複した場合、その日の記録を置き換えます。</p></div>
+<div class="card"><h2>データの保存・移行</h2><div class="formrow"><button class="btn secondary" id="export">CSV書き出し</button><label class="btn secondary">CSV読み込み<input type="file" id="import" accept=".csv,text/csv" hidden></label></div><p class="muted">データはこの端末・ブラウザ内に保存されます。機種変更やブラウザ消去に備えてCSVを保存してください。</p></div>
+<div class="card"><h2>登録履歴</h2><div id="history"></div><button class="btn danger" id="clear" style="margin-top:12px">全記録を削除</button></div></section>
+<div class="note">※試作データは入っていません。最新の抽選結果は利用者が登録するか、CSVから読み込んでください。ネット上からの抽選結果自動取得は今後の追加機能です。</div>
+</main><div class="footer">ナンバーズ3分析アプリ · ローカル保存版</div>
+<script>
+const KEY='n3_draws_v1';let draws=JSON.parse(localStorage.getItem(KEY)||'[]');
+const $=id=>document.getElementById(id);const days=['日','月','火','水','木','金','土'];
+function save(){localStorage.setItem(KEY,JSON.stringify(draws));render()}
+function recent(n=30){return [...draws].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,n)}
+function freq(list){let f=Array(10).fill(0);list.forEach(x=>x.num.split('').forEach(d=>f[+d]++));return f}
+function posf(list){return [0,1,2].map(p=>{let f=Array(10).fill(0);list.forEach(x=>f[+x.num[p]]++);return f})}
+function makePred(list){const pf=posf(list);let scored=Array.from({length:1000},(_,i)=>String(i).padStart(3,'0')).map(n=>({n,s:n.split('').reduce((a,d,p)=>a+pf[p][+d],0)})).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n));let chosen=[];for(let x of scored){if(chosen.length>=5)break;if(!chosen.some(y=>y.n.split('').filter((d,i)=>d===x.n[i]).length===3))chosen.push(x)}return chosen}
+function digitgrid(f){return `<div class="digits">${f.map((v,i)=>`<div class="digit">${i}<small>${v}回</small></div>`).join('')}</div>`}
+function render(){let r=recent(30),f=freq(r),pf=posf(r);$('count').textContent=draws.length+'回';$('period').textContent=r.length+'回';
+$('predictions').innerHTML=makePred(r).map((x,i)=>`<div class="row"><span class="muted">候補${i+1}</span><span class="pred">${x.n}</span><span class="muted">score ${x.s}</span></div>`).join('');
+let sorted=f.map((v,i)=>({i,v})).sort((a,b)=>b.v-a.v);$('ranking').innerHTML=sorted.map(x=>`<div class="row"><b>${x.i}</b><div class="bar"><i style="width:${100*x.v/Math.max(1,sorted[0].v)}%"></i></div><span>${x.v}回</span></div>`).join('');
+$('allfreq').innerHTML=digitgrid(f);$('posfreq').innerHTML=pf.map((x,i)=>`<h3>${['百の位','十の位','一の位'][i]}</h3>${digitgrid(x)}`).join('');
+$('latest').innerHTML=r.slice(0,5).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b></div>`).join('')||'<p class="muted">記録なし</p>';
+$('weekdays').innerHTML=days.map((d,i)=>{let w=draws.filter(x=>new Date(x.date+'T12:00:00').getDay()===i).sort((a,b)=>b.date.localeCompare(a.date));return `<details><summary>${d}曜日 (${w.length}回)</summary>${w.slice(0,10).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b></div>`).join('')}${w.length?digitgrid(freq(w)):'<p class="muted">記録なし</p>'}</details>`}).join('');
+$('gaps').innerHTML=Array.from({length:10},(_,d)=>{let idx=r.findIndex(x=>x.num.includes(String(d)));return `<div class="row"><b>${d}</b><span>${idx<0?'直近30回に出現なし':idx+'回前'}</span></div>`}).join('');
+$('streaks').innerHTML=r.slice(0,10).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b></div>`).join('')||'<p class="muted">記録なし</p>';
+$('history').innerHTML=[...draws].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b><button class="btn danger" onclick="del('${x.date}')">削除</button></div>`).join('')||'<p class="muted">記録なし</p>';
+}
+window.del=date=>{draws=draws.filter(x=>x.date!==date);save()};
+$('add').onclick=()=>{let date=$('date').value,num=$('number').value.trim();if(!date||!/^\d{3}$/.test(num)){alert('日付と3桁の数字を入力してください');return}draws=draws.filter(x=>x.date!==date);draws.push({date,num});$('number').value='';save()};
+$('clear').onclick=()=>{if(confirm('登録したデータをすべて削除しますか？')){draws=[];save()}};
+$('export').onclick=()=>{let csv='date,num\\n'+[...draws].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.date+','+x.num).join('\\n');let blob=new Blob(['\\ufeff'+csv],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='numbers3_data.csv';a.click();URL.revokeObjectURL(a.href)};
+$('import').onchange=e=>{let file=e.target.files[0];if(!file)return;let reader=new FileReader();reader.onload=()=>{let rows=reader.result.replace(/^\\ufeff/,'').split(/\\r?\\n/).slice(1);rows.forEach(line=>{let [date,num]=line.split(',');if(/^\\d{4}-\\d{2}-\\d{2}$/.test(date)&&/^\\d{3}$/.test(num||'')){draws=draws.filter(x=>x.date!==date);draws.push({date,num})}});save();alert('読み込み完了')};reader.readAsText(file);e.target.value=''};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('main section').forEach(x=>x.classList.add('hidden'));$(b.dataset.tab).classList.remove('hidden')});
+render();
+</script></body></html>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./service-worker.js").catch(()=>{});</script>
