@@ -18,11 +18,11 @@ main{padding:14px;max-width:800px;margin:auto}.card{background:white;border-radi
 <section id="stats" class="hidden"><div class="card"><h2>数字頻度（直近30回）</h2><div id="allfreq"></div></div><div class="card"><h2>位別頻度</h2><div id="posfreq"></div></div></section>
 <section id="weekday" class="hidden"><div class="card"><h2>曜日別記録・数字頻度</h2><div id="weekdays"></div></div></section>
 <section id="gap" class="hidden"><div class="card"><h2>数字別出現間隔</h2><div id="gaps"></div></div><div class="card"><h2>直近記録</h2><div id="streaks"></div></div></section>
-<section id="data" class="hidden"><div class="card"><h2>当選番号を登録</h2><div class="formrow"><input type="date" id="date"><input id="number" inputmode="numeric" maxlength="3" placeholder="3桁 例: 007"><button class="btn" id="add">登録</button></div><p class="muted">日付が重複した場合、その日の記録を置き換えます。</p></div>
+<section id="data" class="hidden"><div class="card"><h2>当選番号を自動取得</h2><div class="formrow"><button class="btn" id="fetchOfficial">公式データを確認・取り込む</button></div><p id="fetchStatus" class="muted">GitHub Actionsで更新された公式データを読み込みます。通信できない場合も、端末内の記録は消えません。</p><p class="muted">取得元：みずほ銀行の当せん番号案内。同じ日付の端末内データは、誤上書き防止のため自動変更しません。</p></div><div class="card"><h2>当選番号を登録</h2><div class="formrow"><input type="date" id="date"><input id="number" inputmode="numeric" maxlength="3" placeholder="3桁 例: 007"><button class="btn" id="add">登録</button></div><p class="muted">日付が重複した場合、その日の記録を置き換えます。</p></div>
 <div class="card"><h2>データの保存・移行</h2><div class="formrow"><button class="btn secondary" id="export">CSV書き出し</button><label class="btn secondary">CSV読み込み<input type="file" id="import" accept=".csv,text/csv" hidden></label></div><p class="muted">データはこの端末・ブラウザ内に保存されます。機種変更やブラウザ消去に備えてCSVを保存してください。</p></div>
 <div class="card"><h2>登録履歴</h2><div id="history"></div><button class="btn danger" id="clear" style="margin-top:12px">全記録を削除</button></div></section>
-<div class="note">※試作データは入っていません。最新の抽選結果は利用者が登録するか、CSVから読み込んでください。ネット上からの抽選結果自動取得は今後の追加機能です。</div>
-</main><div class="footer">ナンバーズ3分析アプリ · ローカル保存版</div>
+<div class="note">※予想は過去データを使った参考情報で、当せんを保証しません。公式データの取得はGitHub Actionsの更新状況と通信環境に依存します。</div>
+</main><div class="footer">ナンバーズ3分析アプリ · 公式データ連携版</div>
 <script>
 const KEY='n3_draws_v1';let draws=JSON.parse(localStorage.getItem(KEY)||'[]');
 const $=id=>document.getElementById(id);const days=['日','月','火','水','木','金','土'];
@@ -30,10 +30,10 @@ function save(){localStorage.setItem(KEY,JSON.stringify(draws));render()}
 function recent(n=30){return [...draws].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,n)}
 function freq(list){let f=Array(10).fill(0);list.forEach(x=>x.num.split('').forEach(d=>f[+d]++));return f}
 function posf(list){return [0,1,2].map(p=>{let f=Array(10).fill(0);list.forEach(x=>f[+x.num[p]]++);return f})}
-function makePred(list){const pf=posf(list);let scored=Array.from({length:1000},(_,i)=>String(i).padStart(3,'0')).map(n=>({n,s:n.split('').reduce((a,d,p)=>a+pf[p][+d],0)})).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n));let chosen=[];for(let x of scored){if(chosen.length>=5)break;if(!chosen.some(y=>y.n.split('').filter((d,i)=>d===x.n[i]).length===3))chosen.push(x)}return chosen}
+function makePred(list){if(!list.length)return [];const pf=posf(list);let scored=Array.from({length:1000},(_,i)=>String(i).padStart(3,'0')).map(n=>({n,s:n.split('').reduce((a,d,p)=>a+pf[p][+d],0)})).sort((a,b)=>b.s-a.s||a.n.localeCompare(b.n));let chosen=[];for(let x of scored){if(chosen.length>=5)break;if(!chosen.some(y=>y.n.split('').filter((d,i)=>d===x.n[i]).length===3))chosen.push(x)}return chosen}
 function digitgrid(f){return `<div class="digits">${f.map((v,i)=>`<div class="digit">${i}<small>${v}回</small></div>`).join('')}</div>`}
 function render(){let r=recent(30),f=freq(r),pf=posf(r);$('count').textContent=draws.length+'回';$('period').textContent=r.length+'回';
-$('predictions').innerHTML=makePred(r).map((x,i)=>`<div class="row"><span class="muted">候補${i+1}</span><span class="pred">${x.n}</span><span class="muted">score ${x.s}</span></div>`).join('');
+$('predictions').innerHTML=makePred(r).map((x,i)=>`<div class="row"><span class="muted">候補${i+1}</span><span class="pred">${x.n}</span><span class="muted">score ${x.s}</span></div>`).join('')||'<p class="muted">当選データを登録すると予想候補を表示します。</p>';
 let sorted=f.map((v,i)=>({i,v})).sort((a,b)=>b.v-a.v);$('ranking').innerHTML=sorted.map(x=>`<div class="row"><b>${x.i}</b><div class="bar"><i style="width:${100*x.v/Math.max(1,sorted[0].v)}%"></i></div><span>${x.v}回</span></div>`).join('');
 $('allfreq').innerHTML=digitgrid(f);$('posfreq').innerHTML=pf.map((x,i)=>`<h3>${['百の位','十の位','一の位'][i]}</h3>${digitgrid(x)}`).join('');
 $('latest').innerHTML=r.slice(0,5).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b></div>`).join('')||'<p class="muted">記録なし</p>';
@@ -43,6 +43,10 @@ $('streaks').innerHTML=r.slice(0,10).map(x=>`<div class="row"><span>${x.date}</s
 $('history').innerHTML=[...draws].sort((a,b)=>b.date.localeCompare(a.date)).map(x=>`<div class="row"><span>${x.date}</span><b>${x.num}</b><button class="btn danger" onclick="del('${x.date}')">削除</button></div>`).join('')||'<p class="muted">記録なし</p>';
 }
 window.del=date=>{draws=draws.filter(x=>x.date!==date);save()};
+$('fetchOfficial').onclick=async()=>{
+  const status=$('fetchStatus'),button=$('fetchOfficial');button.disabled=true;button.textContent='確認中…';status.textContent='公式データを読み込んでいます。';
+  try{const res=await fetch('./draws.json?ts='+Date.now(),{cache:'no-store'});if(!res.ok)throw new Error('データファイルがまだ公開されていません');const payload=await res.json();if(!Array.isArray(payload.draws))throw new Error('データ形式を確認できません');let added=0,conflicts=0;for(const item of payload.draws){if(!/^\d{4}-\d{2}-\d{2}$/.test(item.date)||!/^\d{3}$/.test(item.num||''))continue;const old=draws.find(x=>x.date===item.date);if(!old){draws.push({date:item.date,num:item.num,source:'mizuho'});added++;}else if(old.num!==item.num){conflicts++;}}if(added)save();const stamp=payload.updatedAt?new Date(payload.updatedAt).toLocaleString('ja-JP'):'更新日時不明';status.textContent=`確認完了：新規${added}件を追加。${conflicts}件は端末内データと数字が異なるため保留。データ更新：${stamp}`;}catch(err){status.textContent='取得できませんでした：'+err.message+'。時間をおいて再度お試しください。'}finally{button.disabled=false;button.textContent='公式データを確認・取り込む'}
+};
 $('add').onclick=()=>{let date=$('date').value,num=$('number').value.trim();if(!date||!/^\d{3}$/.test(num)){alert('日付と3桁の数字を入力してください');return}draws=draws.filter(x=>x.date!==date);draws.push({date,num});$('number').value='';save()};
 $('clear').onclick=()=>{if(confirm('登録したデータをすべて削除しますか？')){draws=[];save()}};
 $('export').onclick=()=>{let csv='date,num\\n'+[...draws].sort((a,b)=>a.date.localeCompare(b.date)).map(x=>x.date+','+x.num).join('\\n');let blob=new Blob(['\\ufeff'+csv],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='numbers3_data.csv';a.click();URL.revokeObjectURL(a.href)};
